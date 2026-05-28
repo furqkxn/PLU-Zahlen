@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PLU Trainer - Kassa Training</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #f3f4f6;
+            touch-action: manipulation;
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Versteckt die Pfeile bei Nummerneingaben im Browser */
+        input[type="number"]::-webkit-inner-spin-button, 
+        input[type="number"]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+
+        /* Karteikarten 3D Effekt */
+        .perspective-1000 { perspective: 1000px; }
+        .transform-style-3d { transform-style: preserve-3d; transition: transform 0.5s cubic-bezier(0.4, 0.2, 0.2, 1); }
+        .backface-hidden { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+        .rotate-y-180 { transform: rotateY(180deg); }
+    </style>
+</head>
+<body class="text-gray-800 antialiased flex items-center justify-center min-h-screen p-4">
+
+    <div id="app" class="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden fade-in">
+        <!-- HEADER -->
+        <div class="bg-blue-600 text-white p-5 text-center">
+            <h1 class="text-2xl font-bold">PLU Trainer</h1>
+            <p class="text-blue-100 text-sm mt-1">Lerne die Nummern für die Kassa</p>
+        </div>
+
+        <!-- BEREICH: MENÜ -->
+        <div id="menu-screen" class="p-6">
+            <h2 class="text-lg font-semibold text-center mb-6 text-gray-700">Wie möchtest du üben?</h2>
+            
+            <div class="mb-6">
+                <h3 class="font-bold text-gray-500 mb-3 uppercase text-sm tracking-wider">✍️ Modus: Eintippen (Prüfung)</h3>
+                <div class="space-y-3">
+                    <button onclick="startTraining('Backwaren', 'typing')" class="w-full bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold py-3 rounded-xl border border-blue-200 transition">
+                        🥐 Backwaren
+                    </button>
+                    <button onclick="startTraining('Obst & Gemüse', 'typing')" class="w-full bg-green-50 hover:bg-green-100 text-green-700 font-semibold py-3 rounded-xl border border-green-200 transition">
+                        🥦 Obst & Gemüse
+                    </button>
+                    <button onclick="startTraining('Alle', 'typing')" class="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold py-3 rounded-xl border border-indigo-200 transition">
+                        🌟 Alles durcheinander
+                    </button>
+                </div>
+            </div>
+
+            <div>
+                <h3 class="font-bold text-gray-500 mb-3 uppercase text-sm tracking-wider">📇 Modus: Karteikarten (Lernen)</h3>
+                <div class="space-y-3">
+                    <button onclick="startTraining('Backwaren', 'flashcard')" class="w-full bg-orange-50 hover:bg-orange-100 text-orange-700 font-semibold py-3 rounded-xl border border-orange-200 transition">
+                        🥐 Backwaren lernen
+                    </button>
+                    <button onclick="startTraining('Obst & Gemüse', 'flashcard')" class="w-full bg-teal-50 hover:bg-teal-100 text-teal-700 font-semibold py-3 rounded-xl border border-teal-200 transition">
+                        🥦 Obst & Gemüse lernen
+                    </button>
+                    <button onclick="startTraining('Alle', 'flashcard')" class="w-full bg-purple-50 hover:bg-purple-100 text-purple-700 font-semibold py-3 rounded-xl border border-purple-200 transition">
+                        🌟 Alles lernen
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- BEREICH: TRAINING -->
+        <div id="training-screen" class="p-6 hidden fade-in">
+            <div class="flex justify-between text-sm text-gray-500 mb-4 font-medium">
+                <span id="progress-text">Frage 1 / 10</span>
+                <span id="score-text" class="text-green-600">Richtig: 0</span>
+            </div>
+
+            <div class="bg-gray-50 rounded-xl p-6 text-center border border-gray-100 mb-6 min-h-[140px] flex flex-col justify-center">
+                <span id="category-badge" class="text-xs font-bold uppercase tracking-wider text-blue-500 mb-2">Kategorie</span>
+                <h3 id="item-name" class="text-2xl font-bold text-gray-800 leading-tight">Artikel Name</h3>
+            </div>
+
+            <form id="training-form" onsubmit="handleFormSubmit(event)">
+                <div class="mb-4 relative">
+                    <input type="number" id="plu-input" inputmode="numeric" pattern="[0-9]*" placeholder="PLU eingeben..." 
+                        class="w-full text-center text-3xl font-bold py-4 rounded-xl border-2 border-gray-300 focus:border-blue-500 focus:outline-none transition shadow-inner">
+                </div>
+
+                <div class="mb-4 text-right">
+                    <button type="button" id="hint-btn" onclick="showHint()" class="text-sm font-semibold text-blue-500 hover:text-blue-700 transition inline-flex items-center">
+                        💡 Tipp (Ziffer zeigen)
+                    </button>
+                </div>
+
+                <div id="feedback-box" class="hidden rounded-xl p-4 mb-4 text-center font-bold text-lg fade-in">
+                    <!-- Feedback Text -->
+                </div>
+
+                <button type="submit" id="action-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg transition text-lg">
+                    Prüfen (Enter)
+                </button>
+            </form>
+
+            <div class="mt-6 text-center">
+                <button onclick="showMenu()" class="text-gray-400 hover:text-gray-600 text-sm font-medium underline">
+                    Training abbrechen
+                </button>
+            </div>
+        </div>
+
+        <!-- BEREICH: KARTEIKARTEN -->
+        <div id="flashcard-screen" class="p-6 hidden fade-in">
+            <div class="flex justify-between text-sm text-gray-500 mb-4 font-medium">
+                <span id="fc-progress-text">Karte 1 / 10</span>
+                <span id="fc-category-badge" class="text-blue-500 font-bold uppercase text-xs tracking-wider">Kategorie</span>
+            </div>
+
+            <!-- DIE KARTE -->
+            <div class="perspective-1000 cursor-pointer mb-6 w-full h-64" onclick="handleCardClick()">
+                <div id="fc-inner" class="transform-style-3d w-full h-full relative rounded-2xl shadow-md border border-gray-200">
+                    <!-- VORDERSEITE -->
+                    <div class="backface-hidden bg-white absolute inset-0 rounded-2xl flex flex-col items-center justify-center p-6 text-center">
+                        <span class="text-gray-400 text-sm mb-4">Tippen zum Umdrehen</span>
+                        <h3 id="fc-item-name" class="text-3xl font-bold text-gray-800 leading-tight">Artikel Name</h3>
+                    </div>
+                    <!-- RÜCKSEITE -->
+                    <div class="backface-hidden rotate-y-180 bg-blue-50 absolute inset-0 rounded-2xl flex flex-col items-center justify-center p-6 text-center border-2 border-blue-200 shadow-inner">
+                        <span class="text-blue-400 text-sm mb-4 font-semibold uppercase tracking-widest">PLU Nummer</span>
+                        <h3 id="fc-item-plu" class="text-6xl font-black text-blue-600 tracking-wider">123</h3>
+                    </div>
+                </div>
+            </div>
+
+            <button id="fc-action-btn" onclick="handleCardClick()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg transition text-lg mb-4">
+                Umdrehen (Leertaste)
+            </button>
+
+            <div class="mt-2 text-center">
+                <button onclick="showMenu()" class="text-gray-400 hover:text-gray-600 text-sm font-medium underline">
+                    Lernen abbrechen
+                </button>
+            </div>
+        </div>
+
+        <!-- BEREICH: ERGEBNIS -->
+        <div id="result-screen" class="p-6 hidden fade-in text-center">
+            <div class="text-5xl mb-4">🏆</div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">Training beendet!</h2>
+            <p class="text-gray-600 mb-6">Dein Ergebnis:</p>
+            
+            <div class="text-4xl font-black text-blue-600 mb-8" id="final-score">
+                -- / --
+            </div>
+
+            <div id="mistakes-container" class="hidden mb-8 text-left">
+                <h3 class="font-bold text-red-500 mb-3 border-b pb-2">Diese solltest du dir noch merken:</h3>
+                <ul id="mistakes-list" class="space-y-2 text-sm text-gray-700 bg-red-50 p-4 rounded-xl border border-red-100 max-h-64 overflow-y-auto">
+                    <!-- Fehlerliste -->
+                </ul>
+            </div>
+
+            <button onclick="showMenu()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg transition">
+                Zurück zum Menü
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // === DATENBANK: Alle extrahierten Artikel mit PLU Nummer ===
+        const allItems = [
+            // BACKWAREN
+            { name: "Krustenbrot 750g", plu: "940", category: "Backwaren" },
+            { name: "zzu-Roggenbrot", plu: "950", category: "Backwaren" },
+            { name: "Sonnenblumenbrot", plu: "941", category: "Backwaren" },
+            { name: "Hausbrot 1kg", plu: "944", category: "Backwaren" },
+            { name: "zzu Dinkelbrot", plu: "928", category: "Backwaren" },
+            { name: "Gipfelstürmerbrot", plu: "999", category: "Backwaren" },
+            { name: "BO: ZZU Lavanttaler Brot 500g", plu: "943", category: "Backwaren" },
+            { name: "Roggenloab 750g", plu: "998", category: "Backwaren" },
+            { name: "Proteinweckerl", plu: "966", category: "Backwaren" },
+            { name: "Mohnflesserl", plu: "912", category: "Backwaren" },
+            { name: "Käsek. i. Wurzelb.", plu: "936", category: "Backwaren" },
+            { name: "Dinkelweckerl 85g", plu: "926", category: "Backwaren" },
+            { name: "BO: H: Oliven-Feta-Ciabatta 200g", plu: "919", category: "Backwaren" },
+            { name: "Nussbaguette", plu: "913", category: "Backwaren" },
+            { name: "BO: H: Flammkuchen Snack 125g", plu: "937", category: "Backwaren" },
+            { name: "zzU-Kornspitz", plu: "930", category: "Backwaren" },
+            { name: "Rustikales Landbaguette", plu: "914", category: "Backwaren" },
+            { name: "Helles Dinkelk.", plu: "996", category: "Backwaren" },
+            { name: "BO: H: Gemüseheld 95g", plu: "962", category: "Backwaren" },
+            { name: "BO: H: Chili Cheese Hot Dog 142g", plu: "971", category: "Backwaren" },
+            { name: "Toskanabrot 360g", plu: "959", category: "Backwaren" },
+            { name: "Kartoffelweckerl", plu: "975", category: "Backwaren" },
+            { name: "ZZU Mehrkornweckerl 80g", plu: "965", category: "Backwaren" },
+            { name: "Topfenkornweckerl", plu: "917", category: "Backwaren" },
+            { name: "zzu Ursp.wur. 400g", plu: "956", category: "Backwaren" },
+            { name: "Jumbo Baguette", plu: "978", category: "Backwaren" },
+            { name: "Kaisersemmel", plu: "6", category: "Backwaren" },
+            { name: "Butter-Briocheknopf 350g", plu: "984", category: "Backwaren" },
+            { name: "Fitness-Ähre", plu: "981", category: "Backwaren" },
+            { name: "Laugenbrezel", plu: "7", category: "Backwaren" },
+            { name: "Laugenstangerl", plu: "8", category: "Backwaren" },
+            { name: "Laugenzopf mit K.", plu: "976", category: "Backwaren" },
+            { name: "Salz-/Knusperst.", plu: "9", category: "Backwaren" },
+            { name: "Schinken-Käse St.", plu: "972", category: "Backwaren" },
+            { name: "Pizzaschnecke", plu: "997", category: "Backwaren" },
+            { name: "Topfengolatsche 130g", plu: "967", category: "Backwaren" },
+            { name: "Börekstange Spinat-Käse", plu: "924", category: "Backwaren" },
+            { name: "Nougatcreme-Croissant", plu: "954", category: "Backwaren" },
+            { name: "BO: H: Milchreis Snack 86g", plu: "939", category: "Backwaren" },
+            { name: "Käsestangerl", plu: "990", category: "Backwaren" },
+            { name: "Pizzaweckerl veg.", plu: "963", category: "Backwaren" },
+            { name: "Marillenkrapfen", plu: "991", category: "Backwaren" },
+            { name: "Mohnschnecke", plu: "947", category: "Backwaren" },
+            { name: "Zuckerreinkerl", plu: "983", category: "Backwaren" },
+            { name: "Apfelecke", plu: "977", category: "Backwaren" },
+            { name: "Donut mit Van.Füll.74g", plu: "927", category: "Backwaren" },
+            { name: "Schokoladen Donut 55g", plu: "934", category: "Backwaren" },
+            { name: "Buttercroissant", plu: "968", category: "Backwaren" },
+
+            // OBST & GEMÜSE (Nur jene mit gelisteter PLU!)
+            { name: "Bio Bananen lose Fairtrade", plu: "4", category: "Obst & Gemüse" },
+            { name: "Bio Bananen lose Fairtrade 18kg", plu: "463", category: "Obst & Gemüse" },
+            { name: "Bio Himbeeren 125g", plu: "109", category: "Obst & Gemüse" },
+            { name: "Ananas (per kg)", plu: "379", category: "Obst & Gemüse" },
+            { name: "Äpfel lose", plu: "32", category: "Obst & Gemüse" },
+            { name: "Äpfel lose gelb", plu: "33", category: "Obst & Gemüse" },
+            { name: "Bananen 18kg", plu: "462", category: "Obst & Gemüse" },
+            { name: "Bananen lose", plu: "1", category: "Obst & Gemüse" },
+            { name: "Birnen lose", plu: "69", category: "Obst & Gemüse" },
+            { name: "Brombeeren 125g", plu: "414", category: "Obst & Gemüse" },
+            { name: "Erdbeeren 500g", plu: "400", category: "Obst & Gemüse" },
+            { name: "Erdbeeren 900g", plu: "402", category: "Obst & Gemüse" },
+            { name: "Erdbeeren Premium 400g", plu: "405", category: "Obst & Gemüse" },
+            { name: "Granatäpfel lose", plu: "30", category: "Obst & Gemüse" },
+            { name: "Heidelbeeren 300g", plu: "410", category: "Obst & Gemüse" },
+            { name: "Heidelbeeren Prem 200g", plu: "436", category: "Obst & Gemüse" },
+            { name: "Himbeeren 125g", plu: "409", category: "Obst & Gemüse" },
+            { name: "Himbeeren 250g", plu: "406", category: "Obst & Gemüse" },
+            { name: "Kiwi lose gold", plu: "477", category: "Obst & Gemüse" },
+            { name: "Mango Lose", plu: "311", category: "Obst & Gemüse" },
+            { name: "Riesenavocado", plu: "78", category: "Obst & Gemüse" },
+            { name: "Saturn-Pfirsiche 500g", plu: "443", category: "Obst & Gemüse" },
+            { name: "Trauben Premium kerni rot lose", plu: "29", category: "Obst & Gemüse" },
+            { name: "Trauben weiß kernlos 500g", plu: "419", category: "Obst & Gemüse" },
+            { name: "Wassermelone lose", plu: "62", category: "Obst & Gemüse" },
+            { name: "Zuckermelone Cantaloupe lose", plu: "72", category: "Obst & Gemüse" },
+            { name: "Weißkraut lose", plu: "17", category: "Obst & Gemüse" },
+            { name: "Bio Brokkoli 500g", plu: "144", category: "Obst & Gemüse" },
+            { name: "Bio Butternuss", plu: "151", category: "Obst & Gemüse" },
+            { name: "Bio Eisbergsalat lose", plu: "103", category: "Obst & Gemüse" },
+            { name: "Bio Fenchel", plu: "157", category: "Obst & Gemüse" },
+            { name: "Bio Gurke lose", plu: "102", category: "Obst & Gemüse" },
+            { name: "Bio Ingwer Lose", plu: "158", category: "Obst & Gemüse" },
+            { name: "Bio Karfiol", plu: "146", category: "Obst & Gemüse" },
+            { name: "Bio Stangensellerie", plu: "116", category: "Obst & Gemüse" },
+            { name: "Bio Zucchini 500g", plu: "493", category: "Obst & Gemüse" },
+            { name: "ZZU Bundradieschen", plu: "238", category: "Obst & Gemüse" },
+            { name: "ZZU Erdaepfel 3kg", plu: "248", category: "Obst & Gemüse" },
+            { name: "ZZU Sellerie lose", plu: "216", category: "Obst & Gemüse" },
+            { name: "ZZU Spezialsalat", plu: "223", category: "Obst & Gemüse" },
+            { name: "Brokkoli 500g", plu: "44", category: "Obst & Gemüse" },
+            { name: "Gurke lose AT", plu: "22", category: "Obst & Gemüse" },
+            { name: "Jungzwiebeln lose AT", plu: "327", category: "Obst & Gemüse" },
+            { name: "Karfiol lose", plu: "46", category: "Obst & Gemüse" },
+            { name: "Kartoffeln 5kg D2", plu: "304", category: "Obst & Gemüse" },
+            { name: "Knoblauch solo 250 g", plu: "444", category: "Obst & Gemüse" },
+            { name: "Kopfsalat lose AT", plu: "313", category: "Obst & Gemüse" },
+            { name: "Kuerbis lose", plu: "352", category: "Obst & Gemüse" },
+            { name: "Melanzani lose AT", plu: "328", category: "Obst & Gemüse" },
+            { name: "Paprika rot lose AT", plu: "382", category: "Obst & Gemüse" },
+            { name: "Rispentomaten lose AT", plu: "305", category: "Obst & Gemüse" },
+            { name: "Sueßkartoffeln lose AT", plu: "359", category: "Obst & Gemüse" },
+            { name: "Sodastar Tausch Zylinder", plu: "702", category: "Obst & Gemüse" },
+            { name: "Sodastar voller Zylinder", plu: "824", category: "Obst & Gemüse" },
+            { name: "Sodastream Tasch Zylinder", plu: "6606", category: "Obst & Gemüse" },
+            { name: "Sodastream voller Zylinder", plu: "6615", category: "Obst & Gemüse" }
+        ];
+
+        // === APP LOGIK ===
+        let currentMode = 'typing'; // 'typing' oder 'flashcard'
+        let isCardFlipped = false;
+        let fullMasterList = []; // Speichert ALLE Artikel für die Sitzung
+        const CHUNK_SIZE = 10;   // Größe der Lern-Blöcke (10 Artikel)
+        let currentChunkIndex = 0; // Aktueller Block
+        let currentList = [];    // Die aktiven Artikel des aktuellen Blocks
+        let currentIndex = 0;
+        let score = 0;
+        let mistakes = [];
+        let state = 'waiting'; // 'waiting', 'correct', 'wrong'
+        let hintIndex = 0;
+        let usedHint = false;
+        let initialLength = 0;
+
+        // DOM Elemente
+        const screens = {
+            menu: document.getElementById('menu-screen'),
+            training: document.getElementById('training-screen'),
+            flashcard: document.getElementById('flashcard-screen'),
+            result: document.getElementById('result-screen')
+        };
+        const elements = {
+            progress: document.getElementById('progress-text'),
+            score: document.getElementById('score-text'),
+            category: document.getElementById('category-badge'),
+            name: document.getElementById('item-name'),
+            input: document.getElementById('plu-input'),
+            hintBtn: document.getElementById('hint-btn'),
+            feedbackBox: document.getElementById('feedback-box'),
+            actionBtn: document.getElementById('action-btn'),
+            finalScore: document.getElementById('final-score'),
+            mistakesContainer: document.getElementById('mistakes-container'),
+            mistakesList: document.getElementById('mistakes-list'),
+            // Karteikarten Elemente
+            fcProgress: document.getElementById('fc-progress-text'),
+            fcCategory: document.getElementById('fc-category-badge'),
+            fcName: document.getElementById('fc-item-name'),
+            fcPlu: document.getElementById('fc-item-plu'),
+            fcInner: document.getElementById('fc-inner'),
+            fcActionBtn: document.getElementById('fc-action-btn')
+        };
+
+        // Hilfsfunktion: Array mischen
+        function shuffleArray(array) {
+            let curId = array.length;
+            while (0 !== curId) {
+                let randId = Math.floor(Math.random() * curId);
+                curId -= 1;
+                let tmp = array[curId];
+                array[curId] = array[randId];
+                array[randId] = tmp;
+            }
+            return array;
+        }
+
+        // Steuerung der Bildschirme
+        function showScreen(screenName) {
+            Object.values(screens).forEach(s => s.classList.add('hidden'));
+            screens[screenName].classList.remove('hidden');
+        }
+
+        function showMenu() {
+            showScreen('menu');
+        }
+
+        function startTraining(category, mode) {
+            currentMode = mode;
+            // Liste filtern und mischen in die Hauptliste
+            if (category === 'Alle') {
+                fullMasterList = shuffleArray([...allItems]);
+            } else {
+                fullMasterList = shuffleArray(allItems.filter(item => item.category === category));
+            }
+            
+            // Variablen zurücksetzen
+            currentChunkIndex = 0;
+            score = 0;
+            mistakes = [];
+            initialLength = fullMasterList.length; // Gesamtzahl aller Artikel
+            
+            loadNextChunk();
+        }
+
+        function loadNextChunk() {
+            const startIndex = currentChunkIndex * CHUNK_SIZE;
+            const endIndex = startIndex + CHUNK_SIZE;
+            const chunk = fullMasterList.slice(startIndex, endIndex);
+
+            if (chunk.length === 0) {
+                finishTraining(); // Alle Blöcke sind geschafft!
+                return;
+            }
+
+            // Neuen 10er-Block laden
+            currentList = [...chunk];
+            currentIndex = 0;
+
+            if (currentMode === 'typing') {
+                showScreen('training');
+                loadQuestion();
+            } else {
+                showScreen('flashcard');
+                loadFlashcard();
+            }
+        }
+
+        function loadQuestion() {
+            state = 'waiting';
+            usedHint = false;
+            hintIndex = 0;
+            const item = currentList[currentIndex];
+            
+            const totalBlocks = Math.ceil(initialLength / CHUNK_SIZE);
+            elements.progress.innerText = `Block ${currentChunkIndex + 1}/${totalBlocks} | Frage ${currentIndex + 1} / ${currentList.length}`;
+            elements.score.innerText = `Direkt richtig: ${score} / ${initialLength}`;
+            elements.category.innerText = item.category;
+            
+            // Textfarbe je nach Kategorie etwas anpassen für visuelle Hilfe
+            if(item.category === "Backwaren") {
+                elements.category.className = "text-xs font-bold uppercase tracking-wider text-orange-600 mb-2";
+            } else {
+                elements.category.className = "text-xs font-bold uppercase tracking-wider text-green-600 mb-2";
+            }
+
+            elements.name.innerText = item.name;
+            
+            // Input Reset
+            elements.input.value = '';
+            elements.input.disabled = false;
+            elements.input.classList.remove('bg-gray-100', 'border-red-500', 'border-green-500');
+            elements.input.classList.add('border-gray-300');
+            elements.input.focus();
+
+            // Tipp-Button anzeigen & Feedback verstecken
+            elements.hintBtn.classList.remove('hidden');
+            elements.feedbackBox.classList.add('hidden');
+            
+            // Button Reset
+            elements.actionBtn.innerText = 'Prüfen (Enter)';
+            elements.actionBtn.classList.remove('bg-green-600', 'bg-gray-800');
+            elements.actionBtn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+        }
+
+        function handleFormSubmit(event) {
+            event.preventDefault(); // Verhindert das Neuladen der Seite am Handy
+            handleAction();
+        }
+
+        function handleAction() {
+            if (state === 'waiting') {
+                checkAnswer();
+            } else {
+                // Wenn wir im Status correct/wrong sind und der User weiter klickt
+                nextQuestion();
+            }
+        }
+
+        function showHint() {
+            if (state !== 'waiting') return;
+            const item = currentList[currentIndex];
+            usedHint = true;
+            hintIndex++;
+            
+            // Input updaten mit den ersten N Ziffern
+            elements.input.value = item.plu.substring(0, hintIndex);
+            elements.input.focus();
+            
+            // Button verstecken, wenn das ganze Wort offenbart ist
+            if (hintIndex >= item.plu.length) {
+                elements.hintBtn.classList.add('hidden');
+            }
+        }
+
+        function checkAnswer() {
+            const item = currentList[currentIndex];
+            const userAnswer = elements.input.value.trim();
+
+            // Nichts eingegeben? Ignorieren
+            if (userAnswer === '') return;
+
+            elements.input.disabled = true;
+            elements.hintBtn.classList.add('hidden'); // Tipp-Button verstecken
+            elements.feedbackBox.classList.remove('hidden');
+
+            if (userAnswer === item.plu && !usedHint) {
+                // RICHTIG UND OHNE TIPP
+                state = 'correct';
+                if (!item.isRetry) score++; // Punkt nur beim allerersten Versuch
+                
+                elements.input.classList.replace('border-gray-300', 'border-green-500');
+                elements.input.classList.add('bg-green-50');
+                
+                elements.feedbackBox.className = "rounded-xl p-3 mb-4 text-center font-bold text-lg fade-in bg-green-100 text-green-800";
+                elements.feedbackBox.innerText = "Richtig! ✓";
+                
+                elements.actionBtn.innerText = 'Weiter';
+                elements.actionBtn.classList.replace('bg-blue-600', 'bg-green-600');
+                elements.actionBtn.classList.replace('hover:bg-blue-700', 'hover:bg-green-700');
+                
+                // Automatisches Weiter nach kurzer Zeit für guten Fluss
+                setTimeout(() => {
+                    if(state === 'correct') nextQuestion();
+                }, 800);
+
+            } else {
+                // FALSCH ODER MIT TIPP GELÖST
+                state = 'wrong';
+                
+                // Zur finalen Fehlerliste hinzufügen (falls noch nicht drin)
+                if (!mistakes.some(m => m.name === item.name)) {
+                    mistakes.push(item);
+                }
+                
+                // Item wieder ganz hinten an die Liste anhängen (mit isRetry markiert)
+                currentList.push({ ...item, isRetry: true });
+
+                elements.input.classList.replace('border-gray-300', 'border-red-500');
+                elements.input.classList.add('bg-red-50');
+                
+                elements.feedbackBox.className = "rounded-xl p-3 mb-4 text-center text-lg fade-in bg-red-100 text-red-800 border border-red-200";
+                
+                if (userAnswer !== item.plu) {
+                    elements.feedbackBox.innerHTML = `Falsch! ❌<br><span class="text-sm font-normal">Die richtige PLU ist:</span> <span class="font-black text-2xl">${item.plu}</span><br><span class="text-xs font-bold text-red-600 mt-2 block">Wird am Ende wiederholt!</span>`;
+                } else {
+                    elements.feedbackBox.innerHTML = `Mit Tipp gelöst! 💡<br><span class="text-sm font-normal">Die richtige PLU ist:</span> <span class="font-black text-2xl">${item.plu}</span><br><span class="text-xs font-bold text-red-600 mt-2 block">Wird am Ende wiederholt!</span>`;
+                }
+                
+                elements.actionBtn.innerText = 'Weiter (Enter)';
+                elements.actionBtn.classList.replace('bg-blue-600', 'bg-gray-800');
+                elements.actionBtn.classList.replace('hover:bg-blue-700', 'hover:bg-gray-900');
+                
+                // Fokus auf den Button setzen, damit Mobile Tastatur verschwindet und User das Ergebnis sieht
+                elements.actionBtn.focus();
+            }
+        }
+
+        function nextQuestion() {
+            currentIndex++;
+            if (currentIndex >= currentList.length) {
+                // Aktueller Block ist komplett gemeistert! Nächsten Block laden:
+                currentChunkIndex++;
+                loadNextChunk();
+            } else {
+                loadQuestion();
+            }
+        }
+
+        function finishTraining() {
+            showScreen('result');
+            
+            if (currentMode === 'flashcard') {
+                elements.finalScore.innerHTML = `<span class="text-3xl text-green-600">Alle Karten gelernt!</span>`;
+                elements.mistakesContainer.classList.add('hidden');
+                return;
+            }
+
+            elements.finalScore.innerHTML = `${score} <span class="text-2xl text-gray-500">von ${initialLength} direkt richtig</span>`;
+            
+            if (mistakes.length > 0) {
+                elements.mistakesContainer.classList.remove('hidden');
+                elements.mistakesList.innerHTML = mistakes.map(item => 
+                    `<li class="flex justify-between border-b border-red-200 pb-1 last:border-0 last:pb-0">
+                        <span>${item.name}</span>
+                        <span class="font-bold text-red-600">${item.plu}</span>
+                    </li>`
+                ).join('');
+            } else {
+                elements.mistakesContainer.classList.add('hidden');
+            }
+        }
+
+        // --- KARTEIKARTEN LOGIK ---
+        function loadFlashcard() {
+            isCardFlipped = false;
+            elements.fcInner.classList.remove('rotate-y-180');
+            elements.fcActionBtn.innerText = 'Umdrehen (Leertaste)';
+            elements.fcActionBtn.classList.replace('bg-green-600', 'bg-blue-600');
+            elements.fcActionBtn.classList.replace('hover:bg-green-700', 'hover:bg-blue-700');
+            
+            const item = currentList[currentIndex];
+            const totalBlocks = Math.ceil(initialLength / CHUNK_SIZE);
+            elements.fcProgress.innerText = `Block ${currentChunkIndex + 1}/${totalBlocks} | Karte ${currentIndex + 1} / ${currentList.length}`;
+            elements.fcCategory.innerText = item.category;
+            
+            if(item.category === "Backwaren") {
+                elements.fcCategory.className = "font-bold uppercase text-xs tracking-wider text-orange-600";
+            } else {
+                elements.fcCategory.className = "font-bold uppercase text-xs tracking-wider text-green-600";
+            }
+
+            elements.fcName.innerText = item.name;
+            elements.fcPlu.innerText = item.plu;
+        }
+
+        function handleCardClick() {
+            if (!isCardFlipped) {
+                // Karte umdrehen
+                isCardFlipped = true;
+                elements.fcInner.classList.add('rotate-y-180');
+                elements.fcActionBtn.innerText = 'Nächste Karte (Enter)';
+                elements.fcActionBtn.classList.replace('bg-blue-600', 'bg-green-600');
+                elements.fcActionBtn.classList.replace('hover:bg-blue-700', 'hover:bg-green-700');
+            } else {
+                // Nächste Karte laden
+                currentIndex++;
+                if (currentIndex >= currentList.length) {
+                    currentChunkIndex++;
+                    loadNextChunk();
+                } else {
+                    loadFlashcard();
+                }
+            }
+        }
+
+        // Globale Tastatursteuerung für Karteikarten
+        document.addEventListener('keydown', function(e) {
+            if (currentMode === 'flashcard' && !screens.flashcard.classList.contains('hidden')) {
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    if (!isCardFlipped) handleCardClick(); // Nur umdrehen mit Space
+                } else if (e.code === 'Enter') {
+                    e.preventDefault();
+                    if (isCardFlipped) handleCardClick(); // Nur weitergehen mit Enter, wenn schon umgedreht
+                }
+            }
+        });
+
+        // Initialize
+        showMenu();
+    </script>
+</body>
+</html>
